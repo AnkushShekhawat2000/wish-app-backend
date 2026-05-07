@@ -5,9 +5,6 @@ const connectDB = require("./db");
 dotenv.config();
 connectDB();
 const userModel = require("./model/userModel");
-const postModel = require("./model/postModel");
-const followRouter = require("./routers/followRouter");
-const followModel = require("./model/followModel");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -17,12 +14,11 @@ app.use(express.json());
 
 app.get("/", (req, res) => {
   return res.status(200).json({
-    message: "twitter app is working",
+    message: "greeting app is working",
     status: "success",
   });
 });
 
-app.use("/follow", followRouter);
 
 app.post("/register", async (req, res) => {
   const { username, name, email, password } = req.body;
@@ -121,202 +117,6 @@ app.post("/google-login", async (req, res) => {
   }
 });
 
-app.get("/loggedInUser", async (req, res) => {
-  try {
-    const email = req.query.email;
-
-    if (!email) {
-      return res.status(400).send({ message: "Email is required" });
-    }
-
-    const user = await userModel.findOne({ email });
-
-    if (!user) {
-      return res.status(404).send({ message: "User not found" });
-    }
-
-    res.status(200).send(user);
-  } catch (error) {
-    //console.error("Error in /loggedInUser:", error);
-    res.status(500).send({ message: "Internal Server Error" });
-  }
-});
-
-app.post("/create-post", async (req, res) => {
-  try {
-    const { profilePhoto, postBody, postImage, username, name, email, userId } =
-      req.body;
-
-
-    const postObj = new postModel({
-      profilePhoto: profilePhoto,
-      postBody: postBody,
-      postImage: postImage,
-      username: username,
-      name: name,
-      email: email,
-      userId,
-    });
-
-    const savedPost = await postObj.save();
-
-    return res.status(201).json({
-      status: 201,
-      message: "post created successfully",
-      post: savedPost,
-    });
-  } catch (err) {
-    return res.status(500).json({
-      status: 500,
-      message: "Server Error",
-      error: error.message,
-    });
-  }
-});
-
-app.delete("/delete-post/:id", async (req, res) => {
-  const postId = req.params.id;
-  const { email } = req.body;
-
-  try {
-    const post = await postModel.findById(postId);
-
-    if (!post) {
-      return res.status(404).json({
-        status: 404,
-        message: "Post not found",
-      });
-    }
-
-    if (post.email !== email) {
-      return res.status(403).json({
-        status: 403,
-        message: "Unauthorized: You can delete only your post",
-      });
-    }
-
-    await postModel.findByIdAndDelete(postId);
-
-    return res.status(200).json({
-      status: 200,
-      message: "Post deleted successfully",
-    });
-  } catch (error) {
-    return res.status(500).json({
-      status: 500,
-      message: "Server Error",
-      error: error.message,
-    });
-  }
-});
-
-app.patch("/edit-post/:id", async (req, res) => {
-  const postId = req.params.id;
-  const { email, postBody, postImage } = req.body;
-
-  try {
-    const post = await postModel.findById(postId);
-
-    if (!post) {
-      return res.status(404).json({
-        status: 404,
-        message: "Post not found",
-      });
-    }
-
-    if (post.email !== email) {
-      return res.status(403).json({
-        status: 403,
-        message: "Unauthorized: You can edit only your post",
-      });
-    }
-
-    post.postBody = postBody !== undefined ? postBody : post.postBody;
-    post.postImage = postImage !== undefined ? postImage : post.postImage;
-
-    const updatedPost = await post.save();
-
-    return res.status(200).json({
-      status: 200,
-      message: "Post updated successfully",
-      post: updatedPost,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      status: 500,
-      message: "Server Error",
-      error: error.message,
-    });
-  }
-});
-
-app.post("/get-all-posts", async (req, res) => {
-  const { userId } = req.body;
-  try {
-    const posts = await postModel.find().sort({ creationDateTime: -1 });
-
-    const updatedPosts = await Promise.all(
-      posts.map(async (post) => {
-        const isFollowing = await followModel.findOne({
-          followerUserId: userId,
-          followingUserId: post.userId,
-        });
-
-        const isLiked = post.likes.includes(userId);
-
-        const isBookmarked = post.bookmarks.some(
-          (id) => id.toString() === userId,
-        );
-
-        return {
-          _id: post._id,
-          postBody: post.postBody,
-          postImage: post.postImage,
-          userId: post.userId,
-          name: post.name,
-          username: post.username,
-          profilePhoto: post.profilePhoto,
-          creationDateTime: post.creationDateTime,
-
-          isFollowing: !!isFollowing,
-          isLiked,
-          likeCount: post.likes.length,
-          isBookmarked,
-        };
-      }),
-    );
-    res.json(updatedPosts);
-  } catch (error) {
-    return res.status(500).json({
-      status: 500,
-      message: "Server Error",
-      error: error.message,
-    });
-  }
-});
-
-app.get("/get-user-posts", async (req, res) => {
-  const email = req.query.email;
-
-  try {
-    const posts = await postModel
-      .find({ email })
-      .sort({ creationDateTime: -1 });
-    return res.send(posts);
-  } catch (error) {
-    return res.status(500).json({
-      status: 500,
-      message: "Server Error",
-      error: error.message,
-    });
-  }
-});
-
-app.get("/userpost", async (req, res) => {
-  const email = req.query.email;
-  const user = await postModel.find({ email }).sort({ creationDateTime: -1 });
-  return res.send(user);
-});
 
 app.patch("/userupdate/:email", async (req, res) => {
   console.log("update profile execute");
@@ -342,82 +142,6 @@ app.patch("/userupdate/:email", async (req, res) => {
   } catch (error) {
     console.error(error);
     return res.status(500).json({ message: "Something went wrong", error });
-  }
-});
-
-app.post("/like", async (req, res) => {
-  const { postId, userId } = req.body;
-
-  try {
-    const post = await postModel.findById(postId);
-    if (!post) {
-      return res.status(404).json({ message: "Post not found" });
-    }
-
-    const user = await userModel.findById(userId);
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    const alreadyLiked = post.likes.includes(userId);
-    if (alreadyLiked) {
-      return res.json({ message: "Already liked" });
-    }
-
-    post.likes.push(userId);
-    await post.save();
-
-    return res.json({ message: "Liked successfully" });
-  } catch (error) {
-    return res.status(500).json({ message: error.message });
-  }
-});
-
-app.post("/unlike", async (req, res) => {
-  const { postId, userId } = req.body;
-
-  try {
-    await postModel.findByIdAndUpdate(postId, {
-      $pull: {
-        likes: userId,
-      },
-    });
-
-    res.json({ message: "Unliked" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-app.post("/bookmark", async (req, res) => {
-  const { postId, userId } = req.body;
-
-  try {
-    await postModel.findByIdAndUpdate(postId, {
-      $addToSet: {
-        bookmarks: userId,
-      },
-    });
-
-    res.json({ message: "Bookmarked" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-app.post("/unbookmark", async (req, res) => {
-  const { postId, userId } = req.body;
-
-  try {
-    await postModel.findByIdAndUpdate(postId, {
-      $pull: {
-        bookmarks: userId,
-      },
-    });
-
-    res.json({ message: "Unbookmarked" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
   }
 });
 

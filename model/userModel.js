@@ -26,30 +26,7 @@ const userSchema = new Schema(
         profilePhoto: { 
             type: String, 
             default: null 
-        },
-        profileCoverImage: { 
-            type: String, 
-            default: null 
-        },
-        bio : {
-            type: String,
-            default: ""
-        },
-
-        location : {
-            type: String,
-            default: ""
-        },
-
-        website : {
-            type: String,
-            default: ""
-        },
-        dob:{
-            type : String,
-            default: null
         }
-
     },
     { timestamps: true } 
 )
